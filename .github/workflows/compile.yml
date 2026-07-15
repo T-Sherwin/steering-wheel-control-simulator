@@ -1,0 +1,57 @@
+name: compile
+# Compiles both v1 and v2 on every push/PR. The result is what the
+# dashboard's BUILD cell reads (via `gh run list`). Green = compiled
+# clean for the pinned board. It proves the code BUILDS — it cannot
+# prove it RUNS (that needs the physical board), which is why TEST
+# stays a manual flag.
+#
+# Both sketches depend on Stopwatch, which isn't in the Arduino Library
+# Manager index and is vendored in-repo per-sketch (swc_simulator_vN/Stopwatch/,
+# see each sketch's sketch.yaml for details), so this can't use the
+# standard profile-based compile other repos in this project use.
+# sketch.yaml in each sketch folder is documentation only - this
+# workflow copies the vendored library into place, installs every
+# other library explicitly, then compiles in classic (non-profile)
+# mode.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - dir: swc_simulator_v1
+            libs: "Encoder"
+          - dir: swc_simulator_v2
+            libs: "Encoder RotaryEncoder"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install arduino-cli
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh \
+            | BINDIR="$HOME/.local/bin" sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install board core
+        run: arduino-cli core install arduino:avr
+
+      - name: Compile ${{ matrix.dir }} (classic mode - see comment above on why this can't use sketch.yaml profiles)
+        run: |
+          set -e
+          for lib in ${{ matrix.libs }}; do
+            arduino-cli lib install "$lib"
+          done
+          mkdir -p "$HOME/Arduino/libraries/Stopwatch"
+          cp -r "${{ matrix.dir }}/Stopwatch/." "$HOME/Arduino/libraries/Stopwatch/"
+          # sketch.yaml here is documentation only (see comment above), but its mere
+          # presence forces arduino-cli into profile mode - which ignores --fqbn and
+          # --libraries entirely and would fail to find Stopwatch. Move it out of
+          # the way for this ephemeral checkout so classic mode actually takes effect.
+          mv "${{ matrix.dir }}/sketch.yaml" /tmp/sketch.yaml.docs.${{ matrix.dir }}
+          arduino-cli compile --fqbn arduino:avr:uno --libraries "$HOME/Arduino/libraries" "${{ matrix.dir }}"

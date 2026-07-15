@@ -1,0 +1,29 @@
+# Arduino CLI sketch project file - DOCUMENTATION ONLY for this sketch.
+#
+# Stopwatch is vendored in-repo (./Stopwatch/) rather than fetched from
+# the Library Manager index or a git remote - it isn't published there,
+# so arduino-cli's profile system (which this file would normally drive)
+# can't auto-fetch it. Once a sketch.yaml with a profile is present,
+# `arduino-cli compile` becomes fully hermetic to the Library Manager
+# index and ignores globally-installed or --library-flagged libraries
+# entirely. This file records the intended board/library versions for
+# reference; the actual CI build (.github/workflows/compile.yml) copies
+# the vendored Stopwatch library into place and compiles in classic
+# (non-profile) mode instead.
+
+profiles:
+
+  uno:
+    fqbn: arduino:avr:uno
+    platforms:
+      - platform: arduino:avr (1.8.8)
+    libraries:
+      - Encoder (1.4.4)
+      - RotaryEncoder (1.6.0)
+      # Stopwatch: not on the Library Manager index. Vendored in-repo
+      # at ./Stopwatch/ (clean-room implementation - the
+      # original swc_simulator code used a third-party Stopwatch class
+      # marked "all rights reserved" with no confirmed public source).
+      # Installed explicitly in compile.yml, not here.
+
+default_profile: uno
